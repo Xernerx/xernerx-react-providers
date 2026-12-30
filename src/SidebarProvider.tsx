@@ -2,7 +2,28 @@
 
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+const DEFAULT_SIDEBAR_STATE_STORAGE_KEY = 'xernerx_sidebar_state';
+
+function readPersistedSidebarState(key: string): 'open' | 'closed' | null {
+	if (typeof window === 'undefined') return null;
+	try {
+		const raw = window.localStorage.getItem(key);
+		return raw === 'open' || raw === 'closed' ? raw : null;
+	} catch {
+		return null;
+	}
+}
+
+function writePersistedSidebarState(key: string, next: 'open' | 'closed'): void {
+	if (typeof window === 'undefined') return;
+	try {
+		window.localStorage.setItem(key, next);
+	} catch {}
+}
 
 export type SidebarNavItem = {
 	label: string;
@@ -49,14 +70,30 @@ export interface SidebarProviderProps {
 	pathname?: string;
 	onNavigate?: (url: string) => void;
 	defaultState?: 'open' | 'closed' | 'hidden';
+	/** Persist the `'open' | 'closed'` sidebar state across reloads in `localStorage` (defaults to `false`). */
+	persistState?: boolean;
+	/** `localStorage` key used when `persistState` is enabled (defaults to `'xernerx_sidebar_state'`). */
+	stateStorageKey?: string;
 	storagePrefix?: string;
 	children: React.ReactNode;
 }
 
-export function SidebarProvider({ pathname: controlledPathname, onNavigate, defaultState = 'hidden', storagePrefix = 'xernerx_sidebar_view_', children }: SidebarProviderProps) {
+export function SidebarProvider({
+	pathname: controlledPathname,
+	onNavigate,
+	defaultState = 'hidden',
+	persistState = false,
+	stateStorageKey = DEFAULT_SIDEBAR_STATE_STORAGE_KEY,
+	storagePrefix = 'xernerx_sidebar_view_',
+	children,
+}: SidebarProviderProps) {
 	const pathname = controlledPathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
 
 	const [state, setState] = useState<'open' | 'closed' | 'hidden'>(defaultState);
+	const stateRef = useRef<'open' | 'closed' | 'hidden'>(defaultState);
+	const defaultStateRef = useRef<'open' | 'closed' | 'hidden'>(defaultState);
+	defaultStateRef.current = defaultState;
+
 	const [resolvedPath, setResolvedPath] = useState<string | null>(null);
 	const [prevState, setPrevState] = useState<'open' | 'closed'>(() => {
 		if (typeof window !== 'undefined') {
@@ -77,8 +114,23 @@ export function SidebarProvider({ pathname: controlledPathname, onNavigate, defa
 	const [accountCards, setAccountCards] = useState<Record<string, SidebarSlotRenderer>>({});
 	const [view, setViewState] = useState<string | null>(null);
 
+	useIsomorphicLayoutEffect(() => {
+		if (!persistState || typeof window === 'undefined') return;
+		const saved = readPersistedSidebarState(stateStorageKey);
+		if (!saved) return;
+		prevStateRef.current = saved;
+		setPrevState(saved);
+		if (defaultStateRef.current !== 'hidden') {
+			stateRef.current = saved;
+			setState(saved);
+		}
+	}, [persistState, stateStorageKey]);
+
 	useEffect(() => {
-		if (state !== 'hidden') setPrevState(state);
+		if (state !== 'hidden') {
+			prevStateRef.current = state;
+			setPrevState(state);
+		}
 	}, [state]);
 
 	useEffect(() => {
@@ -144,11 +196,23 @@ export function SidebarProvider({ pathname: controlledPathname, onNavigate, defa
 	);
 
 	const toggle = useCallback(() => {
-		setState((curr) => (curr === 'open' ? 'closed' : 'open'));
-	}, []);
+		const next: 'open' | 'closed' = stateRef.current === 'open' ? 'closed' : 'open';
+		stateRef.current = next;
+		prevStateRef.current = next;
+		setState(next);
+		setPrevState(next);
+		if (persistState) writePersistedSidebarState(stateStorageKey, next);
+	}, [persistState, stateStorageKey]);
 
-	const hide = useCallback(() => setState('hidden'), []);
-	const show = useCallback(() => setState(prevStateRef.current), []);
+	const hide = useCallback(() => {
+		stateRef.current = 'hidden';
+		setState('hidden');
+	}, []);
+	const show = useCallback(() => {
+		const next = prevStateRef.current;
+		stateRef.current = next;
+		setState(next);
+	}, []);
 	const clearNavItems = useCallback(() => setNavItems([]), []);
 
 	const value = useMemo<SidebarContextValue>(

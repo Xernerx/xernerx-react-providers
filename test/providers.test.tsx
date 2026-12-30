@@ -1042,4 +1042,107 @@ describe('@xernerx/react-providers', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('persists open/closed sidebar state in localStorage only when persistState is enabled', () => {
+		const store = new Map<string, string>();
+		const mockStorage: Storage = {
+			get length() {
+				return store.size;
+			},
+			clear: () => store.clear(),
+			getItem: (key) => store.get(key) ?? null,
+			key: (index) => Array.from(store.keys())[index] ?? null,
+			removeItem: (key) => {
+				store.delete(key);
+			},
+			setItem: (key, value) => {
+				store.set(key, String(value));
+			},
+		};
+		const prevDescriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+		Object.defineProperty(window, 'localStorage', { configurable: true, value: mockStorage });
+
+		try {
+			function SidebarStateProbe() {
+				const { state, toggle, hide, show } = useSidebar();
+				return (
+					<div>
+						<span data-testid="state">{state}</span>
+						<button type="button" onClick={toggle}>
+							Toggle
+						</button>
+						<button type="button" onClick={hide}>
+							Hide
+						</button>
+						<button type="button" onClick={show}>
+							Show
+						</button>
+					</div>
+				);
+			}
+
+			// Default: persistState=false does not touch localStorage
+			const unpersisted = render(
+				<SidebarProvider defaultState="open">
+					<SidebarStateProbe />
+				</SidebarProvider>
+			);
+			fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+			expect(screen.getByTestId('state')).toHaveTextContent('closed');
+			expect(window.localStorage.getItem('xernerx_sidebar_state')).toBeNull();
+			unpersisted.unmount();
+
+			// Enabled: toggle persists, hide does not overwrite, remount restores
+			const first = render(
+				<SidebarProvider defaultState="open" persistState>
+					<SidebarStateProbe />
+				</SidebarProvider>
+			);
+			fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+			expect(screen.getByTestId('state')).toHaveTextContent('closed');
+			expect(window.localStorage.getItem('xernerx_sidebar_state')).toBe('closed');
+
+			fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+			expect(screen.getByTestId('state')).toHaveTextContent('hidden');
+			expect(window.localStorage.getItem('xernerx_sidebar_state')).toBe('closed');
+
+			fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+			expect(screen.getByTestId('state')).toHaveTextContent('closed');
+			first.unmount();
+
+			const remounted = render(
+				<SidebarProvider defaultState="open" persistState>
+					<SidebarStateProbe />
+				</SidebarProvider>
+			);
+			expect(screen.getByTestId('state')).toHaveTextContent('closed');
+			remounted.unmount();
+
+			// Hidden default stays hidden on mount, but show() restores persisted state
+			const hiddenRoute = render(
+				<SidebarProvider defaultState="hidden" persistState>
+					<SidebarStateProbe />
+				</SidebarProvider>
+			);
+			expect(screen.getByTestId('state')).toHaveTextContent('hidden');
+			fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+			expect(screen.getByTestId('state')).toHaveTextContent('closed');
+			hiddenRoute.unmount();
+
+			// Custom key & invalid stored value ignored
+			window.localStorage.setItem('custom_sidebar', 'hidden');
+			const customInvalid = render(
+				<SidebarProvider defaultState="open" persistState stateStorageKey="custom_sidebar">
+					<SidebarStateProbe />
+				</SidebarProvider>
+			);
+			expect(screen.getByTestId('state')).toHaveTextContent('open');
+			fireEvent.click(screen.getByRole('button', { name: 'Toggle' }));
+			expect(window.localStorage.getItem('custom_sidebar')).toBe('closed');
+			customInvalid.unmount();
+		} finally {
+			if (prevDescriptor) Object.defineProperty(window, 'localStorage', prevDescriptor);
+			else delete (window as { localStorage?: Storage }).localStorage;
+		}
+	});
 });
