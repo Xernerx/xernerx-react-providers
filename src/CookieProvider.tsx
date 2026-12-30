@@ -3,24 +3,23 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+	DEFAULT_COOKIE_PREFERENCES,
+	normalizePreferences,
+	parseCookieHeader,
+	resolveCookieCategories,
+	type CookieCategoriesConfig,
+	type CookieCategoryEntry,
+	type CookieCategoryMeta,
+	type CookiePreferences,
+	type ResolvedCookieCategory,
+} from './core/cookie';
 
-export type CookiePreferences = {
-	essential: boolean;
-	functional: boolean;
-	analytics: boolean;
-	marketing: boolean;
-	agreedAt?: string;
-};
-
-const DEFAULT_COOKIE_PREFERENCES: CookiePreferences = {
-	essential: true,
-	functional: false,
-	analytics: false,
-	marketing: false,
-};
+export type { CookieCategoriesConfig, CookieCategoryEntry, CookieCategoryMeta, CookiePreferences, ResolvedCookieCategory };
 
 export type CookieContextValue = {
 	cookies: Record<string, string>;
+	categories: ResolvedCookieCategory[];
 	preferences: CookiePreferences | null;
 	isPromptOpen: boolean;
 	openPrompt: () => void;
@@ -35,33 +34,25 @@ const CookieContext = createContext<CookieContextValue | null>(null);
 
 function parseCookies(): Record<string, string> {
 	if (typeof document === 'undefined' || !document.cookie) return {};
-	return document.cookie.split(';').reduce<Record<string, string>>((acc, cookieString) => {
-		const idx = cookieString.indexOf('=');
-		if (idx === -1) return acc;
-		const key = cookieString.slice(0, idx).trim();
-		const val = cookieString.slice(idx + 1).trim();
-		if (key) {
-			try {
-				acc[key] = decodeURIComponent(val);
-			} catch {
-				acc[key] = val;
-			}
-		}
-		return acc;
-	}, {});
+	return parseCookieHeader(document.cookie);
 }
 
 export interface CookieProviderProps {
+	/** Opt-in map of active cookie categories. Defaults to only `essential: true`; all others (`functional`, `analytics`, `marketing`, and custom keys) default to `false`. */
+	categories?: CookieCategoriesConfig;
 	consentVersion?: number | string;
 	cookieName?: string;
 	cookieDomain?: string;
 	children: React.ReactNode;
 }
 
-export function CookieProvider({ consentVersion, cookieName = 'xernerx-cookie-consent', cookieDomain, children }: CookieProviderProps) {
+export function CookieProvider({ categories: categoriesConfig, consentVersion, cookieName = 'xernerx-cookie-consent', cookieDomain, children }: CookieProviderProps) {
 	const [cookies, setCookies] = useState<Record<string, string>>({});
 	const [preferences, setPreferences] = useState<CookiePreferences | null>(null);
 	const [isPromptOpen, setIsPromptOpen] = useState(false);
+
+	const categoriesKey = useMemo(() => JSON.stringify(categoriesConfig ?? null), [categoriesConfig]);
+	const categories = useMemo(() => resolveCookieCategories(categoriesConfig), [categoriesKey]);
 
 	const minConsentTime = useMemo(() => {
 		if (!consentVersion) return 0;
@@ -82,21 +73,15 @@ export function CookieProvider({ consentVersion, cookieName = 'xernerx-cookie-co
 				if (minConsentTime > 0 && agreedTime < minConsentTime && !isElectron) {
 					setPreferences(null);
 				} else {
-					setPreferences(parsed);
+					setPreferences(normalizePreferences(parsed, categories));
 				}
 			} catch {
 				setPreferences(DEFAULT_COOKIE_PREFERENCES);
 			}
 		} else if (isElectron) {
-			setPreferences({
-				essential: true,
-				functional: true,
-				analytics: true,
-				marketing: true,
-				agreedAt: new Date().toISOString(),
-			});
+			setPreferences(normalizePreferences(null, categories, { fillEnabled: true, stamp: true }));
 		}
-	}, [cookieName, minConsentTime]);
+	}, [cookieName, minConsentTime, categories]);
 
 	const getCookie = useCallback((name: string) => cookies[name], [cookies]);
 
@@ -127,16 +112,12 @@ export function CookieProvider({ consentVersion, cookieName = 'xernerx-cookie-co
 
 	const updatePreferences = useCallback(
 		(prefs: CookiePreferences) => {
-			const normalized: CookiePreferences = {
-				...prefs,
-				essential: true,
-				agreedAt: new Date().toISOString(),
-			};
+			const normalized = normalizePreferences(prefs, categories, { stamp: true });
 			setPreferences(normalized);
 			setCookie(cookieName, JSON.stringify(normalized), 365);
 			setIsPromptOpen(false);
 		},
-		[cookieName, setCookie]
+		[categories, cookieName, setCookie]
 	);
 
 	const openPrompt = useCallback(() => setIsPromptOpen(true), []);
@@ -145,6 +126,7 @@ export function CookieProvider({ consentVersion, cookieName = 'xernerx-cookie-co
 	const value = useMemo<CookieContextValue>(
 		() => ({
 			cookies,
+			categories,
 			preferences,
 			isPromptOpen,
 			openPrompt,
@@ -154,7 +136,7 @@ export function CookieProvider({ consentVersion, cookieName = 'xernerx-cookie-co
 			removeCookie,
 			updatePreferences,
 		}),
-		[cookies, preferences, isPromptOpen, openPrompt, closePrompt, getCookie, setCookie, removeCookie, updatePreferences]
+		[cookies, categories, preferences, isPromptOpen, openPrompt, closePrompt, getCookie, setCookie, removeCookie, updatePreferences]
 	);
 
 	return <CookieContext.Provider value={value}>{children}</CookieContext.Provider>;
@@ -166,6 +148,6 @@ export function useCookie(): CookieContextValue {
 	return ctx;
 }
 
-export function useOptionalCookie(): CookieContextValue | null {
+export function useSafeCookie(): CookieContextValue | null {
 	return useContext(CookieContext);
 }

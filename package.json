@@ -24,13 +24,19 @@
 				"default": "./dist/index.js"
 			}
 		},
+		"./server": {
+			"import": {
+				"types": "./dist/server.d.ts",
+				"default": "./dist/server.js"
+			}
+		},
 		"./styles.css": "./dist/styles.css"
 	},
 	"scripts": {
 		"build": "tsup && node -e \"require('fs').writeFileSync('dist/styles.css','/** @format */\\n\\n@source \\'./\\';\\n')\"",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
-		"check:exports": "attw --pack --entrypoints . --profile esm-only",
+		"check:exports": "attw --pack --entrypoints . ./server --profile esm-only",
 		"docs": "typedoc",
 		"format": "prettier --write .",
 		"commit": "prettier --write . && pnpm exec changeset",

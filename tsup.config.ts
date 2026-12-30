@@ -4,7 +4,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-	entry: ['src/index.ts'],
+	entry: {
+		index: 'src/index.ts',
+		server: 'src/server.ts',
+	},
 	splitting: false,
 	sourcemap: true,
 	dts: true,

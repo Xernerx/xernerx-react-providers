@@ -206,6 +206,6 @@ export function useSidebar(): SidebarContextValue {
 	return ctx;
 }
 
-export function useOptionalSidebar(): SidebarContextValue | null {
+export function useSafeSidebar(): SidebarContextValue | null {
 	return useContext(SidebarContext);
 }
