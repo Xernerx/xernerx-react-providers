@@ -146,7 +146,7 @@ const DEFAULT_SERVER_THEME_PREFERENCES = {
 	reducedMotion: false,
 	defaultSidebarCollapsed: false,
 	alignment: 'system',
-	windowControls: 'system',
+	windowControls: 'minimal',
 	uiIconStyle: 'standard',
 	surfaceStyle: 'default',
 	overlaySkin: 'default',

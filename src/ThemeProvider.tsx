@@ -58,7 +58,7 @@ export const DEFAULT_THEME_PREFERENCES: ThemePreferences = {
 	reducedMotion: false,
 	defaultSidebarCollapsed: false,
 	alignment: 'system',
-	windowControls: 'system',
+	windowControls: 'minimal',
 	uiIconStyle: 'standard',
 	surfaceStyle: 'default',
 	overlaySkin: 'default',

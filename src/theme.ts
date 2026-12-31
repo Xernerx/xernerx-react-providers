@@ -118,7 +118,7 @@ export function getLayoutDensityFromGap(gap: number): LayoutDensity {
 export function getControlSizeFromDensity(density: LayoutDensity): ControlSize {
 	return XERNERX_DENSITY_CONTROL_SIZES[density];
 }
-export type WindowControlsStyle = 'system' | 'windows' | 'macos' | 'xernerx' | 'capsule' | 'squircle' | 'minimal';
+export type WindowControlsStyle = 'system' | 'windows' | 'macos' | 'circle' | 'capsule' | 'squircle' | 'minimal' | 'chamfer' | 'led' | 'tab' | 'keycap' | 'slanted' | 'hex' | 'cli' | 'notch' | 'inline' | 'chip' | 'endcap' | 'corner-notch' | 'split';
 export type UIIconStyle = 'standard' | 'duotone' | 'bold' | 'precision';
 export type SurfaceStyleType = 'default' | 'crystal' | 'holographic' | 'neon' | 'obsidian';
 export type OverlaySkinType = 'default' | 'hud_tactical' | 'frosted_prism' | 'neon_arcade';

@@ -3,7 +3,7 @@
 	"publishConfig": {
 		"access": "public"
 	},
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"type": "module",
 	"description": "Framework-agnostic React 19 providers for the Xernerx Design System (theme, toasts, platform, sidebar, shortcuts, dictionary, cookies, loading)",
 	"main": "./dist/index.js",
