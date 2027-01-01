@@ -28,6 +28,7 @@ docs
 
 node_modules
 package-lock.json
+pnpm-lock.yaml
 .npm
 # npm-debug.log*
 # pids
